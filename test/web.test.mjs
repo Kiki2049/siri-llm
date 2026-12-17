@@ -331,3 +331,13 @@ test("没打开兼容时行为不变：入口仍是 302，JSON 里没有 httpSta
 	const response = await post(tokenOf(), "state");
 	assert.equal(JSON.parse(response.body).httpStatus, undefined);
 });
+
+test("Nextin 专用脚本的做法：run({ statusCompat: true }) 不靠参数也打开兼容", async () => {
+	surge.reset();
+	surge.done.length = 0;
+	globalThis.$request = { url: `${ORIGIN}${ENTRY_PATH}`, method: "GET", headers: {} };
+	globalThis.$argument = undefined;
+	await run({ statusCompat: true });
+	assert.equal(surge.done[0].response.status, 200);
+	assert.match(surge.done[0].response.body, /<meta http-equiv="refresh"/);
+});

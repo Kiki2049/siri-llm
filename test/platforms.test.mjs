@@ -262,7 +262,7 @@ test("五个文件里的主机名一样、拦截地址都是 constants 里的那
 	}
 	const bundled = new Set(Object.keys(bundleOptions.entryPoints).map(name => `${name}.js`));
 	for (const [app, text] of Object.entries(files)) {
-		for (const file of text.match(/SiriLLM\.[a-z]+\.js/g)) assert.ok(bundled.has(file), `${app} 引用了不存在的脚本 ${file}`);
+		for (const file of text.match(/SiriLLM\.[a-z.]+\.js/g)) assert.ok(bundled.has(file), `${app} 引用了不存在的脚本 ${file}`);
 	}
 });
 
@@ -320,15 +320,14 @@ test("说明：Loon 提到插件参数和设置面板的入口，Stash 提到覆
 	for (const app of ["Loon", "Stash", "Shadowrocket"]) assert.ok(!files[app].includes("Surge"), `${app} 的文件里不该出现 Surge`);
 });
 
-test("Nextin：面板拆成入口 / 页面 / 接口三条，只有接口读请求体，都带 StatusCompat=1；hostname 不用 %APPEND%；正则都能匹配对应地址", () => {
+test("Nextin：面板拆成入口 / 页面 / 接口三条，只有接口读请求体，都用 Nextin 专用脚本；hostname 不用 %APPEND%；正则都能匹配对应地址", () => {
 	const text = renderNextin({ version: "1", date: "d", scriptBase: BASE });
 	const rules = Object.fromEntries(text.split("\n").filter(line => line.startsWith("SiriLLM.")).map(line => [line.slice(8, line.indexOf(" ")), line]));
 	assert.deepEqual(Object.keys(rules), ["request", "account", "image", "entry", "page", "api"]);
 	assert.ok(!text.includes("%APPEND%") && !text.includes("engine="));
 	assert.ok(text.includes("hostname = prod-yabuli.qianwen.com, oauth2-open.qianwen.com, yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com"));
 	for (const name of ["entry", "page", "api"]) {
-		assert.ok(rules[name].includes(`script-path=${BASE}/SiriLLM.web.js,`), name);
-		assert.ok(rules[name].endsWith(",argument=StatusCompat=1"), name);
+		assert.ok(rules[name].includes(`script-path=${BASE}/SiriLLM.web.nextin.js,`), name);
 		assert.equal(rules[name].includes("requires-body"), name === "api", name);
 	}
 	assert.ok(rules.image.includes("binary-body-mode=true"));

@@ -30,10 +30,12 @@ export function route(url) {
 
 /**
  * 只认 200 的工具（Nextin）：脚本返回 302、403 之类的响应会被当成没处理，请求原样发给千问。
- * 模块参数 StatusCompat=1 时，面板的响应一律用 200：真正的状态码放在 X-Siri-Status 响应头里，接口的 JSON 里另有 httpStatus；入口改用页面跳转。
- * @returns {boolean} 是否打开了兼容
+ * 打开兼容时，面板的响应一律用 200：真正的状态码放在 X-Siri-Status 响应头里，接口的 JSON 里另有 httpStatus；入口改用页面跳转。
+ * 两种打开方式：Nextin 专用脚本（SiriLLM.web.nextin.js）直接打开（Nextin 不把 argument 传给脚本）；或者模块参数 StatusCompat=1。
+ * 每次 run 开始时定下来。
  */
-const statusCompat = () => parseArgument(globalThis.$argument).StatusCompat === "1";
+let compat = false;
+const statusCompat = () => compat;
 
 const respond = (status, headers, body) => (status !== 200 && statusCompat() ? { response: { status: 200, headers: { ...headers, "X-Siri-Status": String(status) }, body } } : { response: { status, headers, body } });
 const html = (status, nonce, body, script = false) => respond(status, pageHeaders(nonce, { script }), body);
@@ -89,10 +91,12 @@ async function api(request, action) {
 /**
  * http-request 脚本入口：负责两个地址 ——
  * 「反馈与申诉」页面（跳到设置面板）和设置面板（页面 + 接口）。这些地址都不会真的访问千问。
+ * @param {{statusCompat?:boolean}} [options] statusCompat 为 true 时一律打开兼容（Nextin 专用脚本用）
  * @returns {Promise<void>} `$done` 被调用后结束
  */
-export async function run() {
+export async function run({ statusCompat: forced = false } = {}) {
 	let target = { kind: "missing" };
+	compat = forced || parseArgument(globalThis.$argument).StatusCompat === "1";
 	try {
 		setLogLevel(loadArgs().LogLevel);
 		const request = globalThis.$request ?? {};

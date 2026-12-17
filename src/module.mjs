@@ -261,7 +261,7 @@ const NEXTIN_WEB = [
 
 /**
  * 生成 Nextin 模块（.sgmodule，小火箭风格）的文本。
- * Nextin 的不同之处（真机测出来的）：脚本返回 200 以外的响应会被忽略，所以面板脚本带上 StatusCompat=1，改用 200 和页面跳转；
+ * Nextin 的不同之处（真机测出来的）：脚本返回 200 以外的响应会被忽略，argument 也不传给脚本，所以面板用专用脚本 SiriLLM.web.nextin.js（一律用 200 和页面跳转）；
  * hostname 不认 %APPEND%；没有 engine 参数；二进制写 binary-body-mode=true。没有模块参数和面板，设置都在网页设置面板里改。
  * @param {{version:string,date:string,scriptBase?:string}} options scriptBase 同 renderModule
  * @returns {string} 模块文件内容
@@ -273,7 +273,7 @@ export function renderNextin({ version, date, scriptBase = "" }) {
 		const options = ["type=http-request", `pattern=${pattern}`, `script-path=${at(file)}`, ...(body ? ["requires-body=true", `max-size=${body}`] : []), ...(binary ? ["binary-body-mode=true"] : []), `timeout=${timeout}`, ...(argument ? [`argument=${argument}`] : [])];
 		return `SiriLLM.${label} = ${options.join(",")}`;
 	};
-	const scripts = [...HOOKS.filter(({ name }) => name !== "web").map(hook => line(hook.name, hook.name, hook)), ...NEXTIN_WEB.map(hook => line(hook.label, "web", { ...hook, argument: "StatusCompat=1" }))];
+	const scripts = [...HOOKS.filter(({ name }) => name !== "web").map(hook => line(hook.name, hook.name, hook)), ...NEXTIN_WEB.map(hook => line(hook.label, "web.nextin", hook))];
 	return [
 		`#!name=${NAME}`,
 		`#!desc=${WHAT}${MODELS}密钥和模型名在设置面板里填写：iOS 设置 > 千问 > 反馈与申诉。`,

@@ -4,7 +4,7 @@ const { version } = JSON.parse(readFileSync(new URL("./package.json", import.met
 
 /**
  * esbuild 打包选项。build.mjs 和测试共用，保证测试跑的就是最终发布的那份代码。
- * 输出到 dist/，每个入口一个文件：SiriLLM.request.js、SiriLLM.account.js、SiriLLM.image.js、SiriLLM.panel.js、SiriLLM.web.js。
+ * 输出到 dist/，每个入口一个文件：SiriLLM.request.js、SiriLLM.account.js、SiriLLM.image.js、SiriLLM.panel.js、SiriLLM.web.js，以及 Nextin 专用的 SiriLLM.web.nextin.js。
  */
 export const bundleOptions = {
 	entryPoints: {
@@ -13,6 +13,7 @@ export const bundleOptions = {
 		"SiriLLM.image": "src/image.entry.mjs",
 		"SiriLLM.panel": "src/panel.entry.mjs",
 		"SiriLLM.web": "src/web.entry.mjs",
+		"SiriLLM.web.nextin": "src/web.nextin.entry.mjs",
 	},
 	outdir: "dist",
 	bundle: true,
