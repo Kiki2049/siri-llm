@@ -1,0 +1,13 @@
+#!name=Siri 大模型 · Nextin 探测
+#!desc=只用来排查 Nextin 能跑多大的脚本、面板脚本为什么不运行。测完删掉。
+#!category=AI
+
+[Script]
+SiriLLM.probe.tiny = type=http-request,pattern=^https:\/\/oauth2-open\.qianwen\.com\/siri-llm\/probe\/tiny(?:\?.*)?$,script-path=https://raw.githubusercontent.com/Kiki2049/siri-llm/nextin-compat/probe/tiny.js,timeout=30
+SiriLLM.probe.pad64 = type=http-request,pattern=^https:\/\/oauth2-open\.qianwen\.com\/siri-llm\/probe\/pad64(?:\?.*)?$,script-path=https://raw.githubusercontent.com/Kiki2049/siri-llm/nextin-compat/probe/pad64.js,timeout=30
+SiriLLM.probe.pad128 = type=http-request,pattern=^https:\/\/oauth2-open\.qianwen\.com\/siri-llm\/probe\/pad128(?:\?.*)?$,script-path=https://raw.githubusercontent.com/Kiki2049/siri-llm/nextin-compat/probe/pad128.js,timeout=30
+SiriLLM.probe.pad192 = type=http-request,pattern=^https:\/\/oauth2-open\.qianwen\.com\/siri-llm\/probe\/pad192(?:\?.*)?$,script-path=https://raw.githubusercontent.com/Kiki2049/siri-llm/nextin-compat/probe/pad192.js,timeout=30
+SiriLLM.probe.wrap = type=http-request,pattern=^https:\/\/oauth2-open\.qianwen\.com\/siri-llm\/probe\/wrap(?:\?.*)?$,script-path=https://raw.githubusercontent.com/Kiki2049/siri-llm/nextin-compat/probe/wrap.js,timeout=30
+
+[MITM]
+hostname = oauth2-open.qianwen.com
