@@ -115,7 +115,8 @@ export function client(boot) {
 				body: JSON.stringify(body || {}),
 			});
 			const data = await response.json().catch(() => ({ ok: false, error: "返回的内容看不懂。" }));
-			if (response.status === 401) {
+			// Nextin 兼容模式下状态码一律是 200，真正的状态码在 httpStatus 里
+			if (response.status === 401 || data.httpStatus === 401) {
 				expire();
 				return { ok: false, error: data.error || "链接已过期。" };
 			}

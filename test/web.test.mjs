@@ -287,3 +287,47 @@ test("没有 $request 时（手动在脚本编辑器里试跑）也不会抛出"
 	assert.equal(surge.done.length, 1);
 	assert.equal(surge.done[0].response.status, 404);
 });
+
+test("Nextin 兼容（StatusCompat=1）：入口用 200 页面跳转，带令牌；其余响应一律 200，真正的状态码在 X-Siri-Status 和 httpStatus 里", async () => {
+	surge.reset();
+	const argument = "StatusCompat=1";
+	const entry = await call(ENTRY_PATH, { argument });
+	assert.equal(entry.status, 200);
+	assert.equal(entry.headers.Location, undefined);
+	assert.equal(entry.headers["Content-Type"], "text/html; charset=utf-8");
+	const target = /<meta http-equiv="refresh" content="0;url=([^"]+)">/.exec(entry.body)?.[1];
+	assert.ok(target, "页面里有 meta refresh");
+	const url = new URL(target.replaceAll("&amp;", "&"));
+	assert.equal(`${url.origin}${url.pathname}`, `${ORIGIN}${PANEL_PATH}`);
+	const token = url.searchParams.get("t");
+	assert.match(token, /^[0-9a-f]{32}$/);
+	assert.ok(entry.body.includes(`href="${target}"`), "没跳转时可以点链接");
+
+	const page = await call(`${PANEL_PATH}?t=${token}`, { argument });
+	assert.equal(page.status, 200);
+	assert.equal(page.headers["X-Siri-Status"], undefined, "本来就是 200 的不加");
+
+	const expired = await call(`${PANEL_PATH}?t=${"0".repeat(32)}`, { argument });
+	assert.equal(expired.status, 200);
+	assert.equal(expired.headers["X-Siri-Status"], "403");
+	assert.match(expired.body, /链接已过期/);
+
+	const ok = await post(token, "state", {}, { argument });
+	assert.equal(ok.status, 200);
+	assert.equal(JSON.parse(ok.body).httpStatus, 200);
+	const unauthorized = await post("0".repeat(32), "state", {}, { argument });
+	assert.equal(unauthorized.status, 200);
+	assert.equal(unauthorized.headers["X-Siri-Status"], "401");
+	assert.deepEqual(JSON.parse(unauthorized.body), { ok: false, error: "链接已过期，请回到设置里重新打开。", httpStatus: 401 });
+	const missing = await post(token, "nope", {}, { argument });
+	assert.equal(missing.status, 200);
+	assert.equal(JSON.parse(missing.body).httpStatus, 404);
+});
+
+test("没打开兼容时行为不变：入口仍是 302，JSON 里没有 httpStatus", async () => {
+	surge.reset();
+	const entry = await call(ENTRY_PATH, { argument: "StatusCompat=0" });
+	assert.equal(entry.status, 302);
+	const response = await post(tokenOf(), "state");
+	assert.equal(JSON.parse(response.body).httpStatus, undefined);
+});

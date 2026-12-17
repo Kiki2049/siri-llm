@@ -1,10 +1,11 @@
+import { parseArgument } from "./config.mjs";
 import { ENTRY_PATH, OAUTH_HOST, PANEL_PATH } from "./constants.mjs";
 import { complete, log, setLogLevel } from "./log.mjs";
 import { headerOf } from "./headers.mjs";
 import { loadArgs } from "./settings.mjs";
 import { ApiError, handleApi } from "./web-api.mjs";
 import { checkToken, issueToken, randomToken } from "./web-auth.mjs";
-import { pageHeaders, renderNoticePage, renderPanelPage } from "./web-page.mjs";
+import { pageHeaders, renderNoticePage, renderPanelPage, renderRedirectPage } from "./web-page.mjs";
 
 /** 面板页面调用接口时，在这个请求头里带访问令牌（自定义请求头会让别的网页无法跨站发请求） */
 const TOKEN_HEADER = "x-siri-token";
@@ -27,9 +28,16 @@ export function route(url) {
 	return { kind: "missing" };
 }
 
-const respond = (status, headers, body) => ({ response: { status, headers, body } });
+/**
+ * 只认 200 的工具（Nextin）：脚本返回 302、403 之类的响应会被当成没处理，请求原样发给千问。
+ * 模块参数 StatusCompat=1 时，面板的响应一律用 200：真正的状态码放在 X-Siri-Status 响应头里，接口的 JSON 里另有 httpStatus；入口改用页面跳转。
+ * @returns {boolean} 是否打开了兼容
+ */
+const statusCompat = () => parseArgument(globalThis.$argument).StatusCompat === "1";
+
+const respond = (status, headers, body) => (status !== 200 && statusCompat() ? { response: { status: 200, headers: { ...headers, "X-Siri-Status": String(status) }, body } } : { response: { status, headers, body } });
 const html = (status, nonce, body, script = false) => respond(status, pageHeaders(nonce, { script }), body);
-const json = (status, data) => respond(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }, JSON.stringify(data));
+const json = (status, data) => respond(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }, JSON.stringify(statusCompat() ? { ...data, httpStatus: status } : data));
 /** 每个页面响应用一个新的随机数（内容安全策略要用） */
 const newNonce = () => randomToken(16);
 
@@ -37,6 +45,10 @@ const newNonce = () => randomToken(16);
 function entry() {
 	const url = `https://${OAUTH_HOST}${PANEL_PATH}?t=${issueToken()}`;
 	log.info("已跳转到设置面板");
+	if (statusCompat()) {
+		const nonce = newNonce();
+		return html(200, nonce, renderRedirectPage({ url, nonce }));
+	}
 	return respond(302, { Location: url, "Cache-Control": "no-store" }, "");
 }
 

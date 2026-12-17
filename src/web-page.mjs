@@ -39,10 +39,10 @@ export function pageHeaders(nonce, { script = false } = {}) {
  * @param {{nonce:string,body:string,script?:string}} parts nonce 是本次响应的随机数；body 是正文；script 是页面脚本
  * @returns {string} 完整网页
  */
-const shell = ({ nonce, body, script = "" }) => `<!doctype html>
+const shell = ({ nonce, body, script = "", head = "" }) => `<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8">${head}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#eef2f6">
@@ -101,3 +101,20 @@ export function renderPanelPage({ token, nonce }) {
  * @returns {string} 网页
  */
 export const renderNoticePage = ({ heading, lines, nonce }) => simplePage({ nonce, heading, lines });
+
+/**
+ * 用页面跳转代替 302：有的工具（Nextin）只认脚本返回的 200 响应，302 会被当成没处理、原样发给千问。
+ * 用 <meta http-equiv="refresh"> 立刻跳到面板，不需要页面脚本；万一没跳，页面上还有一个链接可以点。
+ * @param {{url:string,nonce:string}} options url 是要跳去的面板地址；nonce 是本次响应的随机数
+ * @returns {string} 网页
+ */
+export const renderRedirectPage = ({ url, nonce }) =>
+	shell({
+		nonce,
+		head: `\n<meta http-equiv="refresh" content="0;url=${escapeHtml(url)}">`,
+		body: `<main class="notice">
+${LOGO}
+<h1>正在打开设置面板</h1>
+<p><a href="${escapeHtml(url)}">没有自动跳转，点这里打开</a></p>
+</main>`,
+	});

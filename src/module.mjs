@@ -1,5 +1,5 @@
 import { ARGUMENTS, ON_OFF } from "./arguments.mjs";
-import { ENTRY_PATH, IMAGE_HOST, OAUTH_HOST, PATTERNS, SIRI_HOST } from "./constants.mjs";
+import { ENTRY_PATH, IMAGE_HOST, OAUTH_HOST, PANEL_PATH, PATTERNS, SIRI_HOST, escapeHost, escapePath } from "./constants.mjs";
 
 const NAME = "Siri 大模型";
 const AUTHOR = "baby";
@@ -242,6 +242,52 @@ export function renderShadowrocket({ version, date, scriptBase = "" }) {
 		"",
 		"[MITM]",
 		`hostname = %APPEND% ${HOSTS.join(", ")}`,
+		"",
+	].join("\n");
+}
+
+/**
+ * Nextin 的面板规则：一条规则拆成三条。
+ * - 打开入口和面板页面是不带请求体的 GET，Nextin 把读请求体的脚本归为「Request Body」类型，这时不一定会执行，所以这两条不读请求体；
+ * - 只有面板接口（POST）读请求体；
+ * - 正则里不用「(…|…)」二选一，写法尽量简单。
+ */
+const OAUTH = String.raw`^https:\/\/${escapeHost(OAUTH_HOST)}`;
+const NEXTIN_WEB = [
+	{ label: "entry", pattern: `${OAUTH}${escapePath(ENTRY_PATH)}(?:\\?.*)?$`, timeout: 30 },
+	{ label: "page", pattern: `${OAUTH}${escapePath(PANEL_PATH)}(?:\\?.*)?$`, timeout: 30 },
+	{ label: "api", pattern: `${OAUTH}${escapePath(PANEL_PATH)}api\\/.*$`, body: 262144, timeout: 70 },
+];
+
+/**
+ * 生成 Nextin 模块（.sgmodule，小火箭风格）的文本。
+ * Nextin 的不同之处（真机测出来的）：脚本返回 200 以外的响应会被忽略，所以面板脚本带上 StatusCompat=1，改用 200 和页面跳转；
+ * hostname 不认 %APPEND%；没有 engine 参数；二进制写 binary-body-mode=true。没有模块参数和面板，设置都在网页设置面板里改。
+ * @param {{version:string,date:string,scriptBase?:string}} options scriptBase 同 renderModule
+ * @returns {string} 模块文件内容
+ */
+export function renderNextin({ version, date, scriptBase = "" }) {
+	const at = scriptUrl(scriptBase);
+	const icon = iconUrl(scriptBase);
+	const line = (label, file, { pattern, body, binary, timeout, argument }) => {
+		const options = ["type=http-request", `pattern=${pattern}`, `script-path=${at(file)}`, ...(body ? ["requires-body=true", `max-size=${body}`] : []), ...(binary ? ["binary-body-mode=true"] : []), `timeout=${timeout}`, ...(argument ? [`argument=${argument}`] : [])];
+		return `SiriLLM.${label} = ${options.join(",")}`;
+	};
+	const scripts = [...HOOKS.filter(({ name }) => name !== "web").map(hook => line(hook.name, hook.name, hook)), ...NEXTIN_WEB.map(hook => line(hook.label, "web", { ...hook, argument: "StatusCompat=1" }))];
+	return [
+		`#!name=${NAME}`,
+		`#!desc=${WHAT}${MODELS}密钥和模型名在设置面板里填写：iOS 设置 > 千问 > 反馈与申诉。`,
+		`#!author=${AUTHOR}`,
+		"#!category=AI",
+		`#!version=${version}`,
+		`#!date=${date}`,
+		...(icon ? [`#!icon=${icon}`] : []),
+		"",
+		"[Script]",
+		...scripts,
+		"",
+		"[MITM]",
+		`hostname = ${HOSTS.join(", ")}`,
 		"",
 	].join("\n");
 }
